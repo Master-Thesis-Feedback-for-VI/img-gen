@@ -1459,7 +1459,7 @@ dependencies = [
 [[package]]
 name = "image_flow_lib"
 version = "0.4.0"
-source = "git+https://tangled.org/yannbernard.tngl.sh/image-flow?tag=v0.5.0#466360af360c1b422ddb3314ff207f1e715c6a6e"
+source = "git+https://tangled.org/yannbernard.tngl.sh/image-flow?branch=main#a54081b165a342d916ff001e13b0d6bd3a1af44d"
 dependencies = [
  "chrono",
  "csv",
@@ -1504,7 +1504,10 @@ dependencies = [
 name = "img-gen"
 version = "0.1.0"
 dependencies = [
+ "ab_glyph",
+ "image",
  "image_flow_lib",
+ "imageproc",
  "tokio",
 ]
 

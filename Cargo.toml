@@ -4,5 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-image_flow_lib = { git = "https://tangled.org/yannbernard.tngl.sh/image-flow", tag = "v0.5.0" }
+ab_glyph = "0.2"
+image = "0.25"
+image_flow_lib = { git = "https://tangled.org/yannbernard.tngl.sh/image-flow", branch = "main" }
+imageproc = { version = "0.27", default-features = false, features = ["text"] }
 tokio = { version = "1", features = ["full"] }
