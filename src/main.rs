@@ -26,7 +26,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     fs::create_dir_all(OUTPUT_PATH)?;
 
     let file_paths = get_file_path(IMG_PATH)?;
-    let img_recognize = ImageRecognizer::new_impl(ModelVariant::Large, OUTPUT_PATH).await?;
+    let img_recognize = ImageRecognizer::new_impl(ModelVariant::XLarge, OUTPUT_PATH).await?;
 
     let mut outputs = Vec::with_capacity(file_paths.len());
     for img_path in &file_paths {
@@ -58,7 +58,7 @@ async fn process_img(
     img_recognize: &ImageRecognizer,
 ) -> Result<PathBuf, Box<dyn Error>> {
     let img_path = img_path.as_ref();
-    let detections = recognize_objects_in_image_impl(img_path, img_recognize, 0.3).await?;
+    let detections = recognize_objects_in_image_impl(img_path, img_recognize, 0.1).await?;
     let mut image = image::open(img_path)?.to_rgb8();
     draw_detections(&mut image, &detections)?;
 
