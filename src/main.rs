@@ -18,11 +18,21 @@ use imageproc::{
 
 const IMG_PATH: &str = "./imgs/";
 const OUTPUT_PATH: &str = "./output/";
-const PADDING: u32 = 4;
+const PADDING: u32 = 8;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let _ = fs::remove_dir_all(OUTPUT_PATH);
+    if fs::exists(OUTPUT_PATH)? {
+        let all_files = get_file_path(OUTPUT_PATH)?;
+        for file in all_files {
+            if let Some(ext) = file.extension()
+                && ext == "png"
+            {
+                fs::remove_file(file)?;
+            }
+        }
+    }
+    // let _ = fs::remove_dir_all(OUTPUT_PATH);
     fs::create_dir_all(OUTPUT_PATH)?;
 
     let file_paths = get_file_path(IMG_PATH)?;
@@ -82,7 +92,7 @@ fn draw_detections(
     let red = Rgb([255, 0, 0]);
     let white = Rgb([255, 255, 255]);
     let (width, height) = image.dimensions();
-    let font_size = (width as f32 / 50.0).clamp(16.0, 32.0);
+    let font_size = (width as f32).clamp(32.0, 33.0);
 
     for detection in detections.iter() {
         let (x1, y1) = detection.xyxy.top_left_corner();
