@@ -4,30 +4,18 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use ab_glyph::FontRef;
-use image::RgbImage;
 use image_flow::{
     context::image_based_context::{ImageRecognizer, ModelVariant},
-    image::detections::ImageDetections,
     recognize_objects_in_image_impl,
 };
-use imageproc::{
-    drawing::{draw_filled_rect_mut, draw_hollow_rect_mut, draw_text_mut, text_size},
-    rect::Rect,
-};
 
+mod annotation;
 mod colors;
 
-use colors::{BLACK, RED, WHITE};
-
-// === Config ===
+use annotation::draw_detections;
 
 const IMG_PATH: &str = "./imgs/";
 const OUTPUT_PATH: &str = "./output/";
-const PADDING: u32 = 5;
-const FONT_SIZE: (f32, f32) = (56.0, 58.0);
-
-// ==============
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
@@ -41,7 +29,6 @@ async fn main() -> Result<(), Box<dyn Error>> {
             }
         }
     }
-    // let _ = fs::remove_dir_all(OUTPUT_PATH);
     fs::create_dir_all(OUTPUT_PATH)?;
 
     let file_paths = get_file_path(IMG_PATH)?;
@@ -91,85 +78,4 @@ async fn process_img(
     image.save(&output_path)?;
 
     Ok(output_path)
-}
-
-fn draw_detections(
-    image: &mut RgbImage,
-    detections: &ImageDetections,
-) -> Result<(), ab_glyph::InvalidFont> {
-    let font = FontRef::try_from_slice(include_bytes!("../assets/LiberationSans-Bold.ttf"))?;
-    let (width, height) = image.dimensions();
-    let font_size = (width as f32).clamp(FONT_SIZE.0, FONT_SIZE.1);
-    let mut labels = Vec::new();
-
-    for detection in detections.iter() {
-        let (x1, y1) = detection.xyxy.top_left_corner();
-        let (x2, y2) = detection.xyxy.bottom_right_corner();
-        if ![x1, y1, x2, y2].iter().all(|value| value.is_finite()) {
-            continue;
-        }
-
-        let left = x1.floor().clamp(0.0, width as f32) as u32;
-        let top = y1.floor().clamp(0.0, height as f32) as u32;
-        let right = x2.ceil().clamp(0.0, width as f32) as u32;
-        let bottom = y2.ceil().clamp(0.0, height as f32) as u32;
-        if right <= left || bottom <= top {
-            continue;
-        }
-
-        // Draw a three-pixel border inward so it stays within the image.
-        for inset in 0..3 {
-            let box_width = (right - left).saturating_sub(2 * inset);
-            let box_height = (bottom - top).saturating_sub(2 * inset);
-            if box_width == 0 || box_height == 0 {
-                break;
-            }
-            let rect = Rect::at((left + inset) as i32, (top + inset) as i32)
-                .of_size(box_width, box_height);
-            draw_hollow_rect_mut(image, rect, RED);
-        }
-        labels.push((detection, left, top));
-    }
-
-    for (detection, left, top) in labels {
-        let label = format!(
-            "{:?} | {:.0}% | {:.2} m",
-            detection.name,
-            detection.confidence * 100.0,
-            detection.distance
-        );
-        let (text_width, text_height) = text_size(font_size, &font, &label);
-        // Shrink long labels to fit rather than clipping their distance value.
-        let scale = ((width.saturating_sub(2 * PADDING)) as f32 / text_width as f32)
-            .min((height.saturating_sub(2 * PADDING)) as f32 / text_height as f32)
-            .min(1.0);
-        if scale <= 0.0 {
-            continue;
-        }
-        let label_size = font_size * scale;
-        let (text_width, text_height) = text_size(label_size, &font, &label);
-        let label_width = (text_width + 2 * PADDING).min(width);
-        let label_height = (text_height + 2 * PADDING).min(height);
-        let label_x = left.min(width - label_width);
-        let label_y = if top >= label_height {
-            top - label_height
-        } else {
-            top.min(height - label_height)
-        };
-        let background =
-            Rect::at(label_x as i32, label_y as i32).of_size(label_width, label_height);
-        draw_filled_rect_mut(image, background, RED);
-        draw_hollow_rect_mut(image, background, BLACK);
-        draw_text_mut(
-            image,
-            WHITE,
-            (label_x + PADDING) as i32,
-            (label_y + PADDING) as i32,
-            label_size,
-            &font,
-            &label,
-        );
-    }
-
-    Ok(())
 }
