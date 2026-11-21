@@ -20,7 +20,7 @@ struct Label {
     text: String,
     font_size: f32,
     bounds: Rect,
-    is_handbag: bool,
+    is_deprioritized: bool,
 }
 
 pub(super) fn draw_detections(image: &mut RgbImage, detections: &ImageDetections) -> Result<()> {
@@ -85,12 +85,16 @@ pub(super) fn draw_detections(image: &mut RgbImage, detections: &ImageDetections
             text,
             font_size: label_size,
             bounds: Rect::at(label_x as i32, label_y as i32).of_size(label_width, label_height),
-            is_handbag: detection.name == DetectionType::Handbag,
+            is_deprioritized: matches!(
+                detection.name,
+                DetectionType::Handbag | DetectionType::Unknown(_)
+            ),
         });
     }
 
     let rectangles: Vec<_> = labels.iter().map(|label| label.bounds).collect();
-    for index in maximum_non_overlapping_labels(&rectangles, |index| labels[index].is_handbag) {
+    for index in maximum_non_overlapping_labels(&rectangles, |index| labels[index].is_deprioritized)
+    {
         let label = &labels[index];
         let inset = LABEL_BORDER_WIDTH as i32;
         let interior = Rect::at(label.bounds.left() + inset, label.bounds.top() + inset).of_size(
