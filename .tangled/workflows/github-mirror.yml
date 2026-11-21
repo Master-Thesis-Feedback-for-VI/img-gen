@@ -1,0 +1,49 @@
+when:
+  - event: push
+    branch: "**"
+  - event: push
+    tag: "**"
+
+engine: microvm
+image: nixos
+
+clone:
+  skip: true
+
+dependencies:
+  - git
+  - openssh
+
+environment:
+  GITHUB_MIRROR_REPO: "Master-Thesis-Feedback-for-VI/img-gen"
+
+steps:
+  - name: Push branches and tags to GitHub
+    command: |
+      set -eu
+
+      if [ "$GITHUB_MIRROR_REPO" = "OWNER/REPO" ]; then
+        printf '%s\n' 'Set GITHUB_MIRROR_REPO to your GitHub owner/repository.' >&2
+        exit 1
+      fi
+
+      : "${GITHUB_MIRROR_SSH_KEY:?Add GITHUB_MIRROR_SSH_KEY in Tangled pipeline secrets}"
+      : "${TANGLED_REPO_URL:?Tangled repository clone URL is missing}"
+
+      umask 077
+      mirror_dir="$(mktemp -d /tmp/tangled-mirror.XXXXXXXX)"
+      trap 'rm -rf -- "$mirror_dir"' EXIT
+
+      printf '%s\n' "$GITHUB_MIRROR_SSH_KEY" > "$mirror_dir/github_key"
+      unset GITHUB_MIRROR_SSH_KEY
+
+      printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$mirror_dir/known_hosts"
+      export GIT_SSH_COMMAND="ssh -i $mirror_dir/github_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$mirror_dir/known_hosts"
+      export GIT_TERMINAL_PROMPT=0
+
+      git init --bare "$mirror_dir/repo.git"
+      git -C "$mirror_dir/repo.git" fetch --no-tags "$TANGLED_REPO_URL" \
+        'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
+      git -C "$mirror_dir/repo.git" push --atomic "git@github.com:${GITHUB_MIRROR_REPO}.git" \
+        'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'
+
