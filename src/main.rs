@@ -5,7 +5,7 @@ use std::{
 };
 
 use ab_glyph::FontRef;
-use image::{Rgb, RgbImage};
+use image::RgbImage;
 use image_flow::{
     context::image_based_context::{ImageRecognizer, ModelVariant},
     image::detections::ImageDetections,
@@ -16,9 +16,18 @@ use imageproc::{
     rect::Rect,
 };
 
+mod colors;
+
+use colors::{BLACK, RED, WHITE};
+
+// === Config ===
+
 const IMG_PATH: &str = "./imgs/";
 const OUTPUT_PATH: &str = "./output/";
-const PADDING: u32 = 8;
+const PADDING: u32 = 5;
+const FONT_SIZE: (f32, f32) = (56.0, 58.0);
+
+// ==============
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
@@ -88,11 +97,10 @@ fn draw_detections(
     image: &mut RgbImage,
     detections: &ImageDetections,
 ) -> Result<(), ab_glyph::InvalidFont> {
-    let font = FontRef::try_from_slice(include_bytes!("../assets/LiberationSans-Regular.ttf"))?;
-    let red = Rgb([255, 0, 0]);
-    let white = Rgb([255, 255, 255]);
+    let font = FontRef::try_from_slice(include_bytes!("../assets/LiberationSans-Bold.ttf"))?;
     let (width, height) = image.dimensions();
-    let font_size = (width as f32).clamp(32.0, 33.0);
+    let font_size = (width as f32).clamp(FONT_SIZE.0, FONT_SIZE.1);
+    let mut labels = Vec::new();
 
     for detection in detections.iter() {
         let (x1, y1) = detection.xyxy.top_left_corner();
@@ -118,9 +126,12 @@ fn draw_detections(
             }
             let rect = Rect::at((left + inset) as i32, (top + inset) as i32)
                 .of_size(box_width, box_height);
-            draw_hollow_rect_mut(image, rect, red);
+            draw_hollow_rect_mut(image, rect, RED);
         }
+        labels.push((detection, left, top));
+    }
 
+    for (detection, left, top) in labels {
         let label = format!(
             "{:?} | {:.0}% | {:.2} m",
             detection.name,
@@ -147,10 +158,11 @@ fn draw_detections(
         };
         let background =
             Rect::at(label_x as i32, label_y as i32).of_size(label_width, label_height);
-        draw_filled_rect_mut(image, background, red);
+        draw_filled_rect_mut(image, background, RED);
+        draw_hollow_rect_mut(image, background, BLACK);
         draw_text_mut(
             image,
-            white,
+            WHITE,
             (label_x + PADDING) as i32,
             (label_y + PADDING) as i32,
             label_size,
