@@ -14,7 +14,7 @@ use label_selection::maximum_non_overlapping_labels;
 
 const PADDING: u32 = 5;
 const LABEL_BORDER_WIDTH: u32 = 3;
-const FONT_SIZE: (f32, f32) = (56.0, 58.0);
+const FONT_SIZE: (f32, f32) = (58.0, 60.0);
 
 struct Label {
     text: String,
