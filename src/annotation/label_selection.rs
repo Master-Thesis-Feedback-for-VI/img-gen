@@ -2,7 +2,16 @@ use std::collections::BTreeMap;
 
 use imageproc::rect::Rect;
 
-pub(super) fn maximum_non_overlapping_labels(rectangles: &[Rect]) -> Vec<usize> {
+#[derive(Clone, Default)]
+struct Selection {
+    indices: Vec<usize>,
+    preferred_count: usize,
+}
+
+pub(super) fn maximum_non_overlapping_labels(
+    rectangles: &[Rect],
+    is_deprioritized: impl Fn(usize) -> bool,
+) -> Vec<usize> {
     let mut remaining: Vec<_> = (0..rectangles.len()).collect();
     let mut chosen = Vec::new();
 
@@ -21,13 +30,21 @@ pub(super) fn maximum_non_overlapping_labels(rectangles: &[Rect]) -> Vec<usize> 
             visited += 1;
         }
 
-        chosen.extend(select_component_labels(rectangles, component));
+        chosen.extend(select_component_labels(
+            rectangles,
+            component,
+            &is_deprioritized,
+        ));
     }
 
     chosen
 }
 
-fn select_component_labels(rectangles: &[Rect], component: Vec<usize>) -> Vec<usize> {
+fn select_component_labels(
+    rectangles: &[Rect],
+    component: Vec<usize>,
+    is_deprioritized: &impl Fn(usize) -> bool,
+) -> Vec<usize> {
     let mut horizontal = component.clone();
     horizontal.sort_unstable_by_key(|&index| (rectangles[index].left(), rectangles[index].top()));
     let mut vertical = component.clone();
@@ -41,7 +58,7 @@ fn select_component_labels(rectangles: &[Rect], component: Vec<usize>) -> Vec<us
 
     const BITS_PER_WORD: usize = u64::BITS as usize;
     let words = order.len().div_ceil(BITS_PER_WORD);
-    let mut states = BTreeMap::from([(vec![0u64; words], Vec::new())]);
+    let mut states = BTreeMap::from([(vec![0u64; words], Selection::default())]);
 
     for (index, &candidate) in order.iter().enumerate() {
         let mut conflicts = vec![0u64; words];
@@ -51,14 +68,17 @@ fn select_component_labels(rectangles: &[Rect], component: Vec<usize>) -> Vec<us
             }
         }
 
-        // Only the largest selection for each set of blocked future labels matters.
+        // Maximize label count first, then maximize the number of preferred labels.
         let mut next = BTreeMap::new();
-        let mut record = |blocked, selected: Vec<usize>| {
-            let best: &mut Vec<usize> = next.entry(blocked).or_default();
-            if selected.len() > best.len() {
+        let mut record = |blocked, selected: Selection| {
+            let best: &mut Selection = next.entry(blocked).or_default();
+            if (selected.indices.len(), selected.preferred_count)
+                > (best.indices.len(), best.preferred_count)
+            {
                 *best = selected;
             }
         };
+        let preferred = usize::from(!is_deprioritized(candidate));
         let word = index / BITS_PER_WORD;
         let bit = 1 << (index % BITS_PER_WORD);
         for (mut blocked, selected) in states {
@@ -66,7 +86,8 @@ fn select_component_labels(rectangles: &[Rect], component: Vec<usize>) -> Vec<us
                 let blocked_with_candidate =
                     blocked.iter().zip(&conflicts).map(|(a, b)| a | b).collect();
                 let mut with_candidate = selected.clone();
-                with_candidate.push(candidate);
+                with_candidate.indices.push(candidate);
+                with_candidate.preferred_count += preferred;
                 record(blocked_with_candidate, with_candidate);
             }
             blocked[word] &= !bit;
@@ -76,7 +97,7 @@ fn select_component_labels(rectangles: &[Rect], component: Vec<usize>) -> Vec<us
     }
 
     // All choices now share the empty blocked set.
-    states.into_values().next().unwrap_or_default()
+    states.into_values().next().unwrap_or_default().indices
 }
 
 fn peak_active_labels(rectangles: &[Rect], order: &[usize]) -> usize {
@@ -107,8 +128,19 @@ mod tests {
             Rect::at(10, 0).of_size(10, 10),
         ];
 
-        let mut selected = maximum_non_overlapping_labels(&rectangles);
+        let mut selected = maximum_non_overlapping_labels(&rectangles, |index| index != 0);
         selected.sort_unstable();
         assert_eq!(selected, vec![1, 2]);
+    }
+
+    #[test]
+    fn prefers_a_non_handbag_label_when_the_count_is_equal() {
+        let rectangles = [
+            Rect::at(0, 0).of_size(10, 10),
+            Rect::at(1, 0).of_size(10, 10),
+        ];
+
+        let selected = maximum_non_overlapping_labels(&rectangles, |index| index == 1);
+        assert_eq!(selected, vec![0]);
     }
 }
