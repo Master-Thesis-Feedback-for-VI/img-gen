@@ -1,4 +1,5 @@
 use ab_glyph::FontRef;
+use eyre::{Result, WrapErr};
 use image::RgbImage;
 use image_flow::image::detections::ImageDetections;
 use imageproc::{
@@ -21,11 +22,9 @@ struct Label {
     bounds: Rect,
 }
 
-pub(super) fn draw_detections(
-    image: &mut RgbImage,
-    detections: &ImageDetections,
-) -> Result<(), ab_glyph::InvalidFont> {
-    let font = FontRef::try_from_slice(include_bytes!("../assets/LiberationSans-Bold.ttf"))?;
+pub(super) fn draw_detections(image: &mut RgbImage, detections: &ImageDetections) -> Result<()> {
+    let font = FontRef::try_from_slice(include_bytes!("../assets/LiberationSans-Bold.ttf"))
+        .wrap_err("Could not load the embedded annotation font")?;
     let (width, height) = image.dimensions();
     let font_size = (width as f32).clamp(FONT_SIZE.0, FONT_SIZE.1);
     let mut labels = Vec::new();

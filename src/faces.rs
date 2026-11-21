@@ -1,6 +1,7 @@
 use std::path::Path;
 
-use face_id::{detector::ScrfdDetector, error::FaceIdError, model_manager::HfModel};
+use eyre::{Result, WrapErr};
+use face_id::{detector::ScrfdDetector, model_manager::HfModel};
 use hf_hub::{HFClient, HFError, split_id};
 use image::{DynamicImage, RgbImage, imageops};
 use image_flow::image::detections::{DetectionType, ImageDetections};
@@ -18,11 +19,13 @@ pub(super) struct Region {
     height: u32,
 }
 
-async fn load_detector(output: &Path) -> Result<ScrfdDetector, FaceIdError> {
+async fn load_detector(output: &Path) -> Result<ScrfdDetector> {
     let source = HfModel::default_detector();
     let model = output.join(&source.file);
     if model.is_file() {
-        return ScrfdDetector::builder(model).build();
+        return ScrfdDetector::builder(&model)
+            .build()
+            .wrap_err_with(|| format!("Could not load {}", model.display()));
     }
 
     let client = HFClient::builder()
@@ -48,18 +51,20 @@ async fn load_detector(output: &Path) -> Result<ScrfdDetector, FaceIdError> {
                 .filename(&source.file)
                 .local_dir(staging.path())
                 .send()
-                .await?;
+                .await
+                .wrap_err_with(|| format!("Could not download {}", source.file))?;
         }
         Err(err) => return Err(err.into()),
     }
-    tokio::fs::rename(staged_model, &model).await?;
-    ScrfdDetector::builder(model).build()
+    tokio::fs::rename(staged_model, &model)
+        .await
+        .wrap_err_with(|| format!("Could not save {}", model.display()))?;
+    ScrfdDetector::builder(&model)
+        .build()
+        .wrap_err_with(|| format!("Could not load {}", model.display()))
 }
 
-fn detect_faces(
-    detector: &mut ScrfdDetector,
-    image: &DynamicImage,
-) -> Result<Vec<Region>, FaceIdError> {
+fn detect_faces(detector: &mut ScrfdDetector, image: &DynamicImage) -> Result<Vec<Region>> {
     let (width, height) = (image.width(), image.height());
     Ok(detector
         .detect(image)?
@@ -98,7 +103,7 @@ fn detect_faces_in_people(
     image: &DynamicImage,
     people: &[Region],
     faces: &mut Vec<Region>,
-) -> Result<(), FaceIdError> {
+) -> Result<()> {
     for person in people {
         let crop = image.crop_imm(person.x, person.y, person.width, person.height);
         for mut face in detect_faces(detector, &crop)? {
