@@ -5,7 +5,12 @@ edition = "2024"
 
 [dependencies]
 ab_glyph = "0.2"
+face_id = { version = "0.5", default-features = false, features = ["hf-hub"] }
+hf-hub = "1"
 image = "0.25"
 image_flow_lib = { git = "https://tangled.org/yannbernard.tngl.sh/image-flow", branch = "main" }
 imageproc = { version = "0.27", default-features = false, features = ["text"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
 tokio = { version = "1", features = ["full"] }

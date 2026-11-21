@@ -8,10 +8,11 @@ use imageproc::{
 
 mod label_selection;
 
-use crate::colors::{BLACK, RED, WHITE};
+use crate::colors::{RED, WHITE};
 use label_selection::maximum_non_overlapping_labels;
 
 const PADDING: u32 = 5;
+const LABEL_BORDER_WIDTH: u32 = 3;
 const FONT_SIZE: (f32, f32) = (56.0, 58.0);
 
 struct Label {
@@ -90,8 +91,13 @@ pub(super) fn draw_detections(
     let rectangles: Vec<_> = labels.iter().map(|label| label.bounds).collect();
     for index in maximum_non_overlapping_labels(&rectangles) {
         let label = &labels[index];
+        let inset = LABEL_BORDER_WIDTH as i32;
+        let interior = Rect::at(label.bounds.left() + inset, label.bounds.top() + inset).of_size(
+            label.bounds.width() - 2 * LABEL_BORDER_WIDTH,
+            label.bounds.height() - 2 * LABEL_BORDER_WIDTH,
+        );
         draw_filled_rect_mut(image, label.bounds, RED);
-        draw_hollow_rect_mut(image, label.bounds, BLACK);
+        draw_filled_rect_mut(image, interior, RED);
         draw_text_mut(
             image,
             WHITE,
