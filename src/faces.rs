@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 mod worker;
 
-pub(super) use worker::{FaceWorker, WORKER_ARG, run_worker};
+pub(super) use worker::{FaceWorker, run_worker};
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Region {

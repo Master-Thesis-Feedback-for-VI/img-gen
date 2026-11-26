@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 ab_glyph = "0.2"
+clap = { version = "4", features = ["derive"] }
 eyre = "0.6"
 face_id = { version = "0.5", default-features = false, features = ["hf-hub"] }
 hf-hub = "1"

@@ -44,7 +44,7 @@
         let out_dir = "./output"
 
         rm -f $"($dest_dir)/*.png" $"($out_dir)/*.png"
-        cargo run --release
+        cargo run --release -- --vertical-lines (1 / 3) --separate-vertical-lines
         cp $"($out_dir)/*.png" $"($dest_dir)/"
       '';
     };

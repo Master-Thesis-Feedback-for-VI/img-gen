@@ -1889,6 +1889,7 @@ name = "img-gen"
 version = "0.1.0"
 dependencies = [
  "ab_glyph",
+ "clap",
  "eyre",
  "face_id",
  "hf-hub",

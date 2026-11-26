@@ -19,10 +19,12 @@ pub(crate) struct FaceWorker {
 }
 
 impl FaceWorker {
-    pub(crate) async fn start() -> Result<Self> {
+    pub(crate) async fn start(output_dir: &Path) -> Result<Self> {
         let executable = env::current_exe().wrap_err("Could not find the current executable")?;
         let mut child = Command::new(executable)
             .arg(WORKER_ARG)
+            .arg("--output-dir")
+            .arg(output_dir)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .kill_on_drop(true)
@@ -47,13 +49,20 @@ impl FaceWorker {
         })
     }
 
-    pub(crate) async fn scan_image(&mut self, path: &Path) -> Result<()> {
-        send_message(&mut self.input, path.as_os_str()).await?;
-        read_reply(&mut self.output).await
-    }
-
-    pub(crate) async fn scan_people(&mut self, people: &[Region]) -> Result<Vec<Region>> {
-        send_message(&mut self.input, people).await?;
+    pub(crate) async fn scan(
+        &mut self,
+        path: &Path,
+        scan_full_image: bool,
+        people: &[Region],
+    ) -> Result<Vec<Region>> {
+        if !scan_full_image && people.is_empty() {
+            return Ok(Vec::new());
+        }
+        send_message(
+            &mut self.input,
+            &(path.as_os_str(), scan_full_image, people),
+        )
+        .await?;
         read_reply(&mut self.output).await
     }
 
@@ -79,16 +88,17 @@ pub(crate) async fn run_worker(output_dir: &Path) -> Result<()> {
     let mut output = tokio::io::stdout();
     send_message(&mut output, &()).await?;
 
-    while let Some(path) = read_message::<OsString>(&mut input).await? {
+    while let Some((path, scan_full_image, people)) =
+        read_message::<(OsString, bool, Vec<Region>)>(&mut input).await?
+    {
         let path = Path::new(&path);
         let image = image::open(path)
             .wrap_err_with(|| format!("Face worker could not open {}", path.display()))?;
-        let mut faces = detect_faces(&mut detector, &image)
-            .wrap_err_with(|| format!("Face detection failed for {}", path.display()))?;
-        send_message(&mut output, &()).await?;
-
-        let Some(people) = read_message::<Vec<Region>>(&mut input).await? else {
-            break;
+        let mut faces = if scan_full_image {
+            detect_faces(&mut detector, &image)
+                .wrap_err_with(|| format!("Face detection failed for {}", path.display()))?
+        } else {
+            Vec::new()
         };
         detect_faces_in_people(&mut detector, &image, &people, &mut faces).wrap_err_with(|| {
             format!(
