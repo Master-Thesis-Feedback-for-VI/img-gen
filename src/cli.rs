@@ -29,7 +29,7 @@ pub(super) struct Cli {
     #[arg(long)]
     pub no_label_distance: bool,
 
-    /// Draw vertical lines at this inset fraction (0 to 0.5) and tint the outer areas red
+    /// Overlay vertical lines and red tint on the face-blurred source (inset from 0 to 0.5)
     #[arg(long, value_name = "FRACTION", value_parser = parse_line_fraction)]
     pub vertical_lines: Option<f64>,
 

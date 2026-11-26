@@ -17,7 +17,7 @@ Both PNGs, object annotations, and face blurring are enabled by default.
 | `--no-boxes` | Hide bounding boxes. |
 | `--no-labels` | Hide object labels. |
 | `--no-label-distance` | Keep object names and confidence scores, and hide distances. |
-| `--vertical-lines <FRACTION>` | Draw vertical lines at the given fraction of the image width from each edge and tint the outer areas red at 30% opacity. Accepts `0` through `0.5`. |
+| `--vertical-lines <FRACTION>` | Overlay vertical lines and a 30%-opacity red tint on the face-blurred source image. Use an inset of `0` to `0.5` times the image width from each edge. |
 | `--separate-vertical-lines` | Save an additional `<name>_vertical_lines.png` alongside the annotated PNG. Requires `--vertical-lines`. |
 | `--no-vertical-line-tint` | Disable the red tint outside the vertical lines. |
 | `--no-face-blur` | Disable face blurring and both face scans. |

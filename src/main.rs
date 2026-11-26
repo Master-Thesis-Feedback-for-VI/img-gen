@@ -52,7 +52,10 @@ async fn main() -> Result<()> {
     let blur_faces = !cli.no_annotated && !cli.no_face_blur;
     let scan_face_crops = blur_faces && !cli.no_face_crops;
     let scan_full_image = blur_faces && !cli.no_full_image_faces;
-    let detect_objects = !cli.no_annotated && (!cli.no_boxes || !cli.no_labels || scan_face_crops);
+    let draw_object_annotations = !cli.no_annotated
+        && (cli.vertical_lines.is_none() || cli.separate_vertical_lines)
+        && (!cli.no_boxes || !cli.no_labels);
+    let detect_objects = draw_object_annotations || scan_face_crops;
 
     let mut face_worker = if scan_full_image || scan_face_crops {
         Some(FaceWorker::start(&cli.output_dir).await?)
@@ -136,17 +139,25 @@ async fn process_img(
 
         let mut image = original.into_rgb8();
         faces::blur_faces(&mut image, &face_regions);
-        draw_detections(&mut image, &detections, cli)?;
 
-        let mut suffix = "_annotated.png";
-        if let Some(fraction) = cli.vertical_lines {
-            if cli.separate_vertical_lines {
+        match cli.vertical_lines {
+            Some(fraction) => {
+                let suffix = if cli.separate_vertical_lines {
+                    let mut annotated = image.clone();
+                    draw_detections(&mut annotated, &detections, cli)?;
+                    save(&annotated, "_annotated.png")?;
+                    "_vertical_lines.png"
+                } else {
+                    "_annotated.png"
+                };
+                draw_vertical_lines(&mut image, fraction, !cli.no_vertical_line_tint);
                 save(&image, suffix)?;
-                suffix = "_vertical_lines.png";
             }
-            draw_vertical_lines(&mut image, fraction, !cli.no_vertical_line_tint);
+            None => {
+                draw_detections(&mut image, &detections, cli)?;
+                save(&image, "_annotated.png")?;
+            }
         }
-        save(&image, suffix)?;
     }
     if let Some(depthmap) = depthmap {
         save(&depthmap, "_depthmap.png")?;
